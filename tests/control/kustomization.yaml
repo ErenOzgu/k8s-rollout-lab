@@ -1,4 +1,4 @@
-# The same service deployed without the safeguards: no readiness probe, and a release that takes three
+# The same service deployed without the safeguards: no readiness and no startup probe, and a release that takes three
 # seconds to start listening. tests/control.sh rolls it out under load and EXPECTS failed requests.
 # If it did not see any, the tests that say "no failed requests" would prove nothing.
 apiVersion: kustomize.config.k8s.io/v1beta1
@@ -14,6 +14,10 @@ patches:
     patch: |-
       - op: remove
         path: /spec/template/spec/containers/0/readinessProbe
+      # The startup probe would hide the missing readiness probe: a pod does not count as started, and so not as
+      # ready, until /healthz answers. The control has to take that away too.
+      - op: remove
+        path: /spec/template/spec/containers/0/startupProbe
       - op: add
         path: /spec/template/spec/containers/0/env/-
         value:
