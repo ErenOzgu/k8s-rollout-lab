@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/), versions follow [SemVer
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-03
+
 ### Added
 - A `startupProbe` (40 s for `/healthz` to answer) in the Deployment. The cluster test builds two pods from the pod
   template with a 25 s start delay: the one with the startup probe becomes ready with no restart, the one without it is
