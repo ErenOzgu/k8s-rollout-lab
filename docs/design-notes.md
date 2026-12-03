@@ -51,6 +51,16 @@ test sees no failed requests. Kubernetes does not undo the rollout by itself: th
 pipeline would. Progressive delivery tools (Argo Rollouts, Flagger) do the rollback automatically; they are left out on
 purpose, because the point here is what plain Kubernetes already gives you.
 
+### A startup probe, so that the liveness probe can be strict
+
+A liveness probe that restarts a hung process has to be patient enough for the slowest start, or it kills a healthy
+process that is merely slow, and the pod ends up in a restart loop. The usual fix, a long `initialDelaySeconds`, makes
+it just as slow to notice a hang an hour later. The startup probe separates the two: it allows up to 40 s
+(`periodSeconds: 2`, `failureThreshold: 20`) for `/healthz` to answer, and the liveness probe (`periodSeconds: 5`,
+`failureThreshold: 3`) does not start until it has. The service's `START_DELAY` makes a slow start on demand. The test
+builds two pods from the Deployment's own pod template with a 25 s delay: with the startup probe the pod is ready with no
+restart, and with that probe removed it is restarted, so the test would notice if the probe were taken away.
+
 ### A PodDisruptionBudget only where there are replicas
 
 The `prod` overlay has three replicas and `minAvailable: 2`: a drain moves one pod at a time. The `dev` overlay has one

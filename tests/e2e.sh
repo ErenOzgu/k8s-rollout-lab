@@ -141,6 +141,28 @@ kc delete pod slow-client --ignore-not-found --wait=false
 kc rollout status deployment/rollout-app --timeout=120s
 expect "three replicas are ready again" test "$(kc get deployment rollout-app -o jsonpath='{.status.readyReplicas}')" = 3
 
+step "a slow start is not killed by the liveness probe"
+# Two pods built from the Deployment's own pod template, both told to wait 25 s before they listen. The liveness probe
+# gives up after about 10 s, so only the startup probe (40 s) stands between a slow start and a restart loop.
+slow_pod() { # slow_pod name [jq filter]: a pod with the Deployment's spec and START_DELAY=25
+  kc get deployment rollout-app -o json | jq --arg name "$1" "{apiVersion: \"v1\", kind: \"Pod\", metadata: {name: \$name},
+      spec: (.spec.template.spec | del(.topologySpreadConstraints) | .containers[0].env += [{name: \"START_DELAY\", value: \"25\"}])}
+      ${2:-}" | kc apply -f -
+}
+restarts() { kc get pod "$1" -o jsonpath='{.status.containerStatuses[0].restartCount}'; }
+is_ready() { test "$(kc get pod "$1" -o jsonpath='{.status.containerStatuses[0].ready}')" = true; }
+restarted() { test "$(restarts "$1")" -ge 1; }
+expect "the Deployment has a startup probe on the app container" \
+  test "$(kc get deployment rollout-app -o jsonpath='{.spec.template.spec.containers[0].startupProbe.httpGet.path}')" = /healthz
+slow_pod slow-start
+slow_pod slow-start-control '| del(.spec.containers[0].startupProbe)'
+expect "the pod with the startup probe is ready after its 25 s start" wait_until 90 is_ready slow-start
+expect "and it was not restarted on the way" test "$(restarts slow-start)" = 0
+expect "the same pod without a startup probe is killed by the liveness probe before it has started (the control)" \
+  wait_until 60 restarted slow-start-control
+note "slow start: with the startup probe $(restarts slow-start) restarts, without it $(restarts slow-start-control) after about a minute"
+kc delete pod slow-start slow-start-control --ignore-not-found --wait=false
+
 step "the whole run"
 note "whole run: $(load_total) requests, $(failed_since 0) failed"
 expect "not one request failed in the whole run" test "$(failed_since 0)" = 0

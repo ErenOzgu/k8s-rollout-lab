@@ -43,6 +43,7 @@ make down       # delete the cluster
 | **NetworkPolicy** | three probe pods | a labelled client in the same namespace gets 200; an unlabelled pod in the same namespace and a labelled pod in another namespace are blocked | 3 of 3 |
 | **Pod Security** | server-side dry runs of pods in the prod namespace, which enforces `restricted` | the label is set; a pod built like the app's is admitted; a pod with no security context and a privileged pod are refused | 4 of 4 |
 | **In-flight request** | a 9 s request (`/slow?ms=9000`) is sent straight to one pod, which is deleted while it runs | the request outlasts the 5 s drain and is still answered with 200 | 1 of 1 |
+| **Slow start** | two pods from the Deployment's own pod template, told to wait 25 s before they listen; one keeps its startup probe, the other has it removed | the pod with the startup probe becomes ready with 0 restarts; the one without is killed by the liveness probe (the control) | see the CI run summary |
 | **Whole run** | everything above, one load generator | not one failed request | 1858 requests, 0 failed |
 
 Every step keeps the load running and counts the lines of its log that are not `200`. The same checks, with the
@@ -58,7 +59,7 @@ failed" above could mean that the load generator is blind.
 
 | File | What it does |
 |---|---|
-| `k8s/base/deployment.yaml` | Three replicas, `maxSurge: 1` and `maxUnavailable: 0`, a readiness and a liveness probe, `progressDeadlineSeconds: 45`, a 30 s grace period, a non-root read-only container with no capabilities, no service-account token |
+| `k8s/base/deployment.yaml` | Three replicas, `maxSurge: 1` and `maxUnavailable: 0`, a readiness, a startup (40 s) and a liveness probe, `progressDeadlineSeconds: 45`, a 30 s grace period, a non-root read-only container with no capabilities, no service-account token |
 | `k8s/base/service.yaml` | A ClusterIP Service |
 | `k8s/base/networkpolicy.yaml` | Ingress only from pods labelled `rollout-lab/access: client` in the same namespace |
 | `k8s/overlays/prod` | Namespace (enforcing Pod Security `restricted`), a PodDisruptionBudget (`minAvailable: 2`), topology spread over nodes that never blocks scheduling |
