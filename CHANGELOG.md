@@ -10,6 +10,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/), versions follow [SemVer
   restarted by the liveness probe.
 
 ### Changed
+- The control experiment also removes the startup probe: it holds a pod back until `/healthz` answers, which
+  hid the missing readiness probe and made the control drop no requests.
 - The liveness probe is stricter now that the startup probe covers slow starts: every 5 s, three failures (it was every
   10 s with a 5 s initial delay).
 

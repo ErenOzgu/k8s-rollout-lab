@@ -160,7 +160,7 @@ expect "the pod with the startup probe is ready after its 25 s start" wait_until
 expect "and it was not restarted on the way" test "$(restarts slow-start)" = 0
 expect "the same pod without a startup probe is killed by the liveness probe before it has started (the control)" \
   wait_until 60 restarted slow-start-control
-note "slow start: with the startup probe $(restarts slow-start) restarts, without it $(restarts slow-start-control) after about a minute"
+note "slow start: with the startup probe $(restarts slow-start) restarts, without it $(restarts slow-start-control)"
 kc delete pod slow-start slow-start-control --ignore-not-found --wait=false
 
 step "the whole run"

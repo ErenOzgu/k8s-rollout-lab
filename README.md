@@ -51,7 +51,7 @@ counts, are on the summary page of every CI run.
 
 ### The control
 
-`tests/control.sh` deploys the same service **without a readiness probe**, with a release that takes three seconds to
+`tests/control.sh` deploys the same service **without a readiness and a startup probe**, with a release that takes three seconds to
 start listening, and rolls it out under load. It passes only if requests fail: 46 of 158 requests failed in one CI run. If it saw none, "no request
 failed" above could mean that the load generator is blind.
 
