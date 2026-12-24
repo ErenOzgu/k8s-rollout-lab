@@ -41,7 +41,7 @@ jobs:
       - name: Render and validate every overlay against the Kubernetes 1.34 schemas
         run: |
           set -euo pipefail
-          for dir in k8s/overlays/dev k8s/overlays/prod tests/control; do
+          for dir in k8s/overlays/dev k8s/overlays/prod tests/control tests/control-pdb; do
             echo "== ${dir}"
             kubectl kustomize "${dir}" | ./kubeconform -strict -summary -kubernetes-version 1.34.0
           done
@@ -77,6 +77,8 @@ jobs:
         run: tests/e2e.sh
       - name: Control, the same without the safeguards must drop requests
         run: tests/control.sh
+      - name: Control, a drain without the PodDisruptionBudget must leave fewer than two pods ready
+        run: tests/control-pdb.sh
       - name: Cluster state on failure
         if: failure()
         run: |

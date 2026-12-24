@@ -220,5 +220,22 @@ class TestLoadgen(unittest.TestCase):
         self.assertEqual({line.split()[1] for line in out.splitlines()}, {"404"})
 
 
+class TestManifests(unittest.TestCase):
+    root = Path(__file__).resolve().parent.parent
+
+    def test_pdb_control_spreads_pods_like_prod(self):
+        # The control must differ from prod only by the missing budget, or its result says nothing.
+        prod = (self.root / "k8s/overlays/prod/spread.yaml").read_bytes()
+        control = (self.root / "tests/control-pdb/spread.yaml").read_bytes()
+        self.assertEqual(prod, control)
+
+    def test_pdb_control_has_no_budget(self):
+        control = self.root / "tests/control-pdb"
+        lines = (control / "kustomization.yaml").read_text().splitlines()
+        code = "\n".join(line for line in lines if not line.startswith("#")).lower()
+        self.assertNotIn("budget", code)
+        self.assertFalse(list(control.glob("*budget*")))
+
+
 if __name__ == "__main__":
     unittest.main()

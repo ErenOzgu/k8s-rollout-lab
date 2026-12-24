@@ -102,6 +102,32 @@ YAML
   wait_until 30 enough_requests
 }
 
+# ---- how many pods stay ready
+
+# sample_ready FILE: every 0.2 s, append the Deployment's number of ready pods to FILE, until the shell kills it.
+# Run it in the background around an action (`sample_ready f & sampler=$!`, then `stop_sampler "$sampler"`), and read
+# the lowest number with fewest_ready. It is what lets a test say "a drain never left fewer than two pods ready".
+sample_ready() {
+  local n
+  while true; do
+    n=$(kc get deployment rollout-app -o jsonpath='{.status.readyReplicas}' 2>/dev/null || true)
+    echo "${n:-0}" >> "$1"
+    sleep 0.2
+  done
+}
+stop_sampler() { # stop_sampler PID
+  kill "$1" 2>/dev/null || true
+  wait "$1" 2>/dev/null || true
+}
+fewest_ready() { sort -n "$1" | head -1; }
+enough_samples() { (($(wc -l < "$1") >= 20)); } # the sampler saw the drain, not just its start
+
+# busiest_node: the name of the node that runs most of the app's pods
+busiest_node() {
+  kc get pods -l app.kubernetes.io/name=rollout-app -o jsonpath='{range .items[*]}{.spec.nodeName}{"\n"}{end}' |
+    sort | uniq -c | sort -rn | head -1 | awk '{print $2}'
+}
+
 # ---- what to show when something failed
 
 diagnostics() {

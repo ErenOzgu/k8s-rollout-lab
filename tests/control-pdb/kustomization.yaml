@@ -1,0 +1,13 @@
+# The prod overlay without its PodDisruptionBudget: three replicas, the same probes, the same topology spread, the same
+# Pod Security label, and nothing that limits how many pods a drain may take at once. tests/control-pdb.sh drains a node
+# here and EXPECTS fewer than two ready pods at some moment. If it did not see that, "never fewer than two" in e2e.sh
+# would prove nothing about the budget. spread.yaml is a copy of the prod one (a patch cannot be loaded from outside
+# its overlay); tests/test_app.py fails if the two differ.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: rollout-control-pdb
+resources:
+  - namespace.yaml
+  - ../../k8s/base
+patches:
+  - path: spread.yaml

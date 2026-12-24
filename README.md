@@ -39,7 +39,7 @@ make down       # delete the cluster
 |---|---|---|---|
 | **Rolling update** | image `1.0.0` to `1.1.0` | no request fails; both versions answered during it | 130 requests, 0 failed |
 | **Bad release** | image `1.2.0-bad`, which starts, is alive and never becomes ready | the rollout is reported as failed (`ProgressDeadlineExceeded`); the three old pods keep serving; `kubectl rollout undo` brings `1.1.0` back; no request fails | 927 requests while it was stuck, 0 failed |
-| **Node drain** | `kubectl drain` of the node that runs 2 of the 3 pods | the PodDisruptionBudget lets one pod go at a time; three ready pods end up on the other nodes; no request fails | 244 requests, 0 failed |
+| **Node drain** | `kubectl drain` of the node that runs 2 of the 3 pods | the PodDisruptionBudget lets one pod go at a time, so the ready count never falls below two (sampled every 0.2 s); three ready pods end up on the other nodes; no request fails | 244 requests, 0 failed |
 | **NetworkPolicy** | three probe pods | a labelled client in the same namespace gets 200; an unlabelled pod in the same namespace and a labelled pod in another namespace are blocked | 3 of 3 |
 | **Pod Security** | server-side dry runs of pods in the prod namespace, which enforces `restricted` | the label is set; a pod built like the app's is admitted; a pod with no security context and a privileged pod are refused | 4 of 4 |
 | **In-flight request** | a 9 s request (`/slow?ms=9000`) is sent straight to one pod, which is deleted while it runs | the request outlasts the 5 s drain and is still answered with 200 | 1 of 1 |
@@ -54,6 +54,10 @@ counts, are on the summary page of every CI run.
 `tests/control.sh` deploys the same service **without a readiness and a startup probe**, with a release that takes three seconds to
 start listening, and rolls it out under load. It passes only if requests fail: 28 of 157 requests failed in one CI run. If it saw none, "no request
 failed" above could mean that the load generator is blind.
+
+`tests/control-pdb.sh` drains the busiest node of the prod overlay **without its PodDisruptionBudget**. It passes only if
+the ready count falls below two at some moment, which is what the budget prevents. The lost requests are reported but not
+required: the pods being deleted keep answering during their drain, and that can hide the dip.
 
 ## What is deployed
 
@@ -75,7 +79,7 @@ The three images are the same code built with different arguments: `1.0.0` and `
 | Job | What it proves |
 |---|---|
 | **Lint, unit tests and manifests** | `ruff`, `shellcheck`, `actionlint`; the unit tests of the service (readiness, slow start, never ready, drain timing on SIGTERM, a request that outlasts the drain) and of the load generator; every overlay rendered with kustomize and validated by kubeconform against the Kubernetes 1.34 schemas |
-| **A real cluster (kind), under load** | `tests/e2e.sh`, then `tests/control.sh`, on kind v0.33.0 with a pinned node image |
+| **A real cluster (kind), under load** | `tests/e2e.sh`, then `tests/control.sh` and `tests/control-pdb.sh`, on kind v0.33.0 with a pinned node image |
 
 ## Limits
 
@@ -93,7 +97,7 @@ app/            the service and the load generator (standard library only)
 Dockerfile      one image, built three times by the tests
 k8s/base        Deployment, Service, ServiceAccount, NetworkPolicy
 k8s/overlays    dev and prod
-tests/          cluster tests (e2e.sh, control.sh, lib.sh), kind config, unit tests, the control overlay
+tests/          cluster tests (e2e.sh, control.sh, control-pdb.sh, lib.sh), kind config, unit tests, the control overlays
 .github/        CI, and a release workflow that publishes the rendered manifests
 ```
 

@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/), versions follow [SemVer
 
 ## Unreleased
 
+### Added
+- A control for the node drain: `tests/control-pdb.sh` drains a node of the prod overlay without its PodDisruptionBudget
+  and requires the ready count to fall below two, and `tests/e2e.sh` now requires that the drain with the budget never
+  left fewer than two pods ready (sampled every 0.2 s). The requests lost without the budget are measured and reported.
+- `make control-pdb`, and the new overlay is rendered and validated by the manifests job.
+
 ## 0.3.0 - 2026-12-03
 
 ### Added
