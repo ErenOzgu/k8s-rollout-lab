@@ -57,7 +57,9 @@ failed" above could mean that the load generator is blind.
 
 `tests/control-pdb.sh` drains the busiest node of the prod overlay **without its PodDisruptionBudget**. It passes only if
 the ready count falls below two at some moment, which is what the budget prevents. The lost requests are reported but not
-required: the pods being deleted keep answering during their drain, and that can hide the dip.
+required: the pods being deleted keep answering during their drain, and that can hide the dip. In one CI run the drain with the
+budget never went below 2 ready pods (145 requests, 0 failed); without it the count fell to 1 (184 requests, 0 failed),
+so the budget protected capacity here, not requests.
 
 ## What is deployed
 
