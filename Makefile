@@ -1,7 +1,7 @@
 CLUSTER ?= rollout-lab
 KIND_IMAGE_TAGS = 1.0.0 1.1.0 1.2.0-bad
 
-.PHONY: help test lint manifests images cluster e2e control down
+.PHONY: help test lint manifests images cluster e2e control control-pdb down
 
 help:
 	@echo "make test       unit tests for the service and the load generator (Python only)"
@@ -9,6 +9,7 @@ help:
 	@echo "make manifests  render and validate every overlay (needs kustomize and kubeconform)"
 	@echo "make e2e        build images, create a kind cluster, run tests/e2e.sh (needs docker, kind, kubectl)"
 	@echo "make control    run tests/control.sh on the same cluster"
+	@echo "make control-pdb  drain a node of the prod overlay without its PodDisruptionBudget (after e2e)"
 	@echo "make down       delete the kind cluster"
 
 test:
@@ -20,7 +21,7 @@ lint:
 	shellcheck -x tests/*.sh
 
 manifests:
-	@for dir in k8s/overlays/dev k8s/overlays/prod tests/control; do \
+	@for dir in k8s/overlays/dev k8s/overlays/prod tests/control tests/control-pdb; do \
 	  echo "== $$dir"; kustomize build $$dir | kubeconform -strict -summary -kubernetes-version 1.34.0 || exit 1; \
 	done
 
@@ -39,6 +40,9 @@ e2e: cluster
 
 control:
 	tests/control.sh
+
+control-pdb:
+	tests/control-pdb.sh
 
 down:
 	kind delete cluster --name $(CLUSTER)

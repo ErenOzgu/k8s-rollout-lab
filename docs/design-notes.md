@@ -65,7 +65,12 @@ restart, and with that probe removed it is restarted, so the test would notice i
 
 The `prod` overlay has three replicas and `minAvailable: 2`: a drain moves one pod at a time. The `dev` overlay has one
 replica and no budget, because a budget that asks for one pod to stay up on a one-pod Deployment would make every node
-drain wait for ever. The test drains the node with the most pods and counts failed requests.
+drain wait for ever. The test drains the node with the most pods, counts failed requests, and samples the Deployment's
+ready count every 0.2 s: with the budget it never falls below two. Failed requests alone cannot show the budget at work,
+because the pods being drained keep answering for five seconds and the replacements start quickly, so a drain without
+the budget may well lose nothing. `tests/control-pdb.sh` drains the same overlay without the budget and requires the ready
+count to fall below two, which proves the sampler sees the dip; the lost requests are reported, not required. In a CI run the drain without the budget fell to one ready pod and still
+lost no request: the budget buys capacity headroom, and a test that only counted failures would have called it useless.
 
 ### Topology spread that never blocks scheduling
 

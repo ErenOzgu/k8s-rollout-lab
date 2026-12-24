@@ -60,17 +60,23 @@ expect "three replicas are ready again" test "$(kc get deployment rollout-app -o
 expect "no request failed during the rollback either" test "$(failed_since "$mark")" = 0
 
 step "draining a node respects the PodDisruptionBudget"
-node=$(kc get pods -l app.kubernetes.io/name=rollout-app -o jsonpath='{range .items[*]}{.spec.nodeName}{"\n"}{end}' |
-  sort | uniq -c | sort -rn | head -1 | awk '{print $2}')
+node=$(busiest_node)
 note "draining $node, which runs $(kc get pods -l app.kubernetes.io/name=rollout-app --field-selector "spec.nodeName=$node" -o name | wc -l) of the 3 pods"
 mark=$(load_total)
+samples=$(mktemp)
+sample_ready "$samples" &
+sampler=$!
 kubectl drain "$node" --ignore-daemonsets --delete-emptydir-data --timeout=240s
 kc rollout status deployment/rollout-app --timeout=120s
+stop_sampler "$sampler"
 expect "no app pod is left on the drained node" \
   test "$(kc get pods -l app.kubernetes.io/name=rollout-app --field-selector "spec.nodeName=$node" -o name | wc -l)" = 0
 expect "three replicas are ready on the other nodes" \
   test "$(kc get deployment rollout-app -o jsonpath='{.status.readyReplicas}')" = 3
-note "node drain: $(requests_since "$mark") requests, $(failed_since "$mark") failed"
+note "node drain: $(requests_since "$mark") requests, $(failed_since "$mark") failed, fewest ready pods $(fewest_ready "$samples")"
+expect "the drain was watched all the way (at least 20 samples of the ready count)" enough_samples "$samples"
+expect "the PodDisruptionBudget kept at least two pods ready during the whole drain" \
+  test "$(fewest_ready "$samples")" -ge 2
 expect "no request failed during the drain" test "$(failed_since "$mark")" = 0
 kubectl uncordon "$node"
 
